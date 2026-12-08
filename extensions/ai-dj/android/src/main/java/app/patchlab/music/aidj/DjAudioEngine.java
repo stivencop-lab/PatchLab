@@ -41,6 +41,11 @@ public final class DjAudioEngine {
         }
     }
 
+    public interface VoiceEnvelopeListener {
+        /** Called per ~85ms audio chunk with normalized vocal RMS energy (0.0 .. 1.0). */
+        void onVocalEnergy(float normalizedRms);
+    }
+
     private static final Set<AudioTrack> ownTracks =
             Collections.synchronizedSet(Collections.newSetFromMap(new WeakHashMap<>()));
     private volatile AudioTrack activeTrack = null;
@@ -228,6 +233,22 @@ public final class DjAudioEngine {
             }
         }
 
+        // Step 2b: Optional short Studio Room Reverb (3 warm early reflections: 19ms, 33ms, 51ms)
+        if (DjSettings.isStudioEffectsEnabled() && effStyle != DjSettings.InterventionStyle.CLEAN_DUCK) {
+            int d1 = Math.max(1, (sampleRate * 19) / 1000) * ch;
+            int d2 = Math.max(1, (sampleRate * 33) / 1000) * ch;
+            int d3 = Math.max(1, (sampleRate * 51) / 1000) * ch;
+            short[] wet = new short[voiceShorts.length];
+            for (int i = 0; i < voiceShorts.length; i++) {
+                double dry = voiceShorts[i];
+                double r1 = (i >= d1) ? voiceShorts[i - d1] * 0.11 : 0.0;
+                double r2 = (i >= d2) ? voiceShorts[i - d2] * 0.07 : 0.0;
+                double r3 = (i >= d3) ? voiceShorts[i - d3] * 0.04 : 0.0;
+                wet[i] = clampShort((int) Math.round(dry * 0.94 + r1 + r2 + r3));
+            }
+            voiceShorts = wet;
+        }
+
         // Step 3: Procedural Studio Stinger + Outro Sweep (for non-clean styles!)
         if (effStyle == DjSettings.InterventionStyle.CLEAN_DUCK) {
             return shortsToBytes(voiceShorts);
@@ -347,7 +368,7 @@ public final class DjAudioEngine {
     public boolean play(byte[] rawAudio, String mimeType, float voiceVolume, BooleanSupplier isCancelled) {
         return play(rawAudio, mimeType, voiceVolume,
                 DjSettings.getVoiceSpeed(), DjSettings.getVoicePitch(),
-                DjSettings.getInterventionStyle(), isCancelled);
+                DjSettings.getInterventionStyle(), isCancelled, null);
     }
 
     public boolean play(
@@ -358,6 +379,19 @@ public final class DjAudioEngine {
             float pitch,
             DjSettings.InterventionStyle style,
             BooleanSupplier isCancelled
+    ) {
+        return play(rawAudio, mimeType, voiceVolume, speed, pitch, style, isCancelled, null);
+    }
+
+    public boolean play(
+            byte[] rawAudio,
+            String mimeType,
+            float voiceVolume,
+            float speed,
+            float pitch,
+            DjSettings.InterventionStyle style,
+            BooleanSupplier isCancelled,
+            VoiceEnvelopeListener envelopeListener
     ) {
         DecodedPcm decoded = decodeAudio(rawAudio, mimeType);
         if (decoded == null || decoded.pcmBytes.length == 0 || decoded.bitsPerSample != 16) {
@@ -414,6 +448,10 @@ public final class DjAudioEngine {
                     return false;
                 }
                 int toWrite = Math.min(chunkSize, processed.length - offset);
+                if (envelopeListener != null) {
+                    float energy = computeChunkRmsNormalized(processed, offset, toWrite);
+                    try { envelopeListener.onVocalEnergy(energy); } catch (Throwable ignored) {}
+                }
                 int written = track.write(processed, offset, toWrite);
                 if (written <= 0) {
                     return false;
@@ -487,6 +525,19 @@ public final class DjAudioEngine {
         bb.putInt(pcm.length);
         bb.put(pcm);
         return wav;
+    }
+
+    private static float computeChunkRmsNormalized(byte[] pcm, int offset, int len) {
+        int samples = len / 2;
+        if (samples <= 0) return 0f;
+        double sumSq = 0.0;
+        for (int i = 0; i < samples; i++) {
+            int p = offset + i * 2;
+            short s = (short) ((pcm[p] & 0xFF) | ((pcm[p + 1] & 0xFF) << 8));
+            sumSq += (double) s * (double) s;
+        }
+        double rms = Math.sqrt(sumSq / samples) / 10000.0;
+        return (float) Math.max(0.0, Math.min(1.0, rms));
     }
 
     private static int readLeShort(byte[] b, int off) {
