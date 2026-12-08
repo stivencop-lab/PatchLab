@@ -1954,8 +1954,7 @@ private val SMALI_CLASS_5 = """
     :goto_0
     return-object p0
 .end method
-"""
-.trimIndent()
+""".trimIndent()
 
 internal fun patchLabMusicSettingsDex(): InputStream =
     assembleSmaliClassesToDex(SMALI_CLASS_0, SMALI_CLASS_1, SMALI_CLASS_2, SMALI_CLASS_3, SMALI_CLASS_4, SMALI_CLASS_5)
