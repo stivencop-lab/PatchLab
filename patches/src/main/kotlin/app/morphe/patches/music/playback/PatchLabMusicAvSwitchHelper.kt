@@ -1794,7 +1794,7 @@ private val AV_SMALI_CLASS_4 = """
     :try_start_1cb
     invoke-virtual {v3}, Ljava/io/BufferedReader;->close()V
     :try_end_1ce
-    .catchall {:try_start_1cb .. :try_end_ce} :catchall_1cf
+    .catchall {:try_start_1cb .. :try_end_1ce} :catchall_1cf
 
     goto :goto_1d3
 
