@@ -798,6 +798,30 @@ public final class DjSettingsDialog {
                 DjSettings::setDuckFadeOutMs, dp));
         root.addView(card);
 
+        // Toggleable advanced cabin upgrades (#2, #3, #4 — each independently disableable to restore normal mode!)
+        LinearLayout advCabinCard = makeCard(ctx, dp);
+        advCabinCard.addView(makeSectionHeading(ctx, "Cabina inteligente (opcional)", dp));
+        advCabinCard.addView(makeInfoHint(ctx,
+                "Puedes desactivar cualquiera de estas mejoras para volver al comportamiento normal del DJ.", dp));
+
+        Switch studioFxSw = makeSwitchRow(ctx, advCabinCard, "Reverb de cabina y Sidechain dinámico",
+                "Calidez de estudio y música que respira en las pausas de la voz",
+                DjSettings.isStudioEffectsEnabled(), dp);
+        studioFxSw.setOnCheckedChangeListener((b, c) -> DjSettings.setStudioEffectsEnabled(c));
+        advCabinCard.addView(makeDivider(ctx, dp));
+
+        Switch reactiveSw = makeSwitchRow(ctx, advCabinCard, "Intervenciones reactivas (vibra y rachas)",
+                "Reacciona a cambios fuertes de estilo y maratones de canciones",
+                DjSettings.isReactiveContextEnabled(), dp);
+        reactiveSw.setOnCheckedChangeListener((b, c) -> DjSettings.setReactiveContextEnabled(c));
+        advCabinCard.addView(makeDivider(ctx, dp));
+
+        Switch respectSw = makeSwitchRow(ctx, advCabinCard, "Respeto inteligente al retroceder",
+                "No interrumpe a medio tema si retrocediste para repetir una parte",
+                DjSettings.isSmartRespectEnabled(), dp);
+        respectSw.setOnCheckedChangeListener((b, c) -> DjSettings.setSmartRespectEnabled(c));
+        root.addView(advCabinCard);
+
         if (core.getProfileEngine() != null) {
             LinearLayout profCard = makeCard(ctx, dp);
             profCard.addView(makeSectionHeading(ctx, "Perfil musical", dp));
