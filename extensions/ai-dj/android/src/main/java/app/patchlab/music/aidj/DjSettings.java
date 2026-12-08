@@ -453,6 +453,16 @@ public final class DjSettings {
         if (style != null) putStr("intervention_style", style.name());
     }
 
+    // Advanced toggleable cabin upgrades (all independently disableable to restore normal mode!)
+    public static boolean isStudioEffectsEnabled() { return getBool("studio_reverb_sidechain", true); }
+    public static void setStudioEffectsEnabled(boolean v) { putBool("studio_reverb_sidechain", v); }
+
+    public static boolean isReactiveContextEnabled() { return getBool("reactive_context_dj", true); }
+    public static void setReactiveContextEnabled(boolean v) { putBool("reactive_context_dj", v); }
+
+    public static boolean isSmartRespectEnabled() { return getBool("smart_respect_rewind", true); }
+    public static void setSmartRespectEnabled(boolean v) { putBool("smart_respect_rewind", v); }
+
     // Cache & Cost Budgets
     public static int getCacheMaxMb() { return clamp(getInt("cache_max_mb", 25), 5, 150); }
     public static void setCacheMaxMb(int mb) { putInt("cache_max_mb", clamp(mb, 5, 150)); }
@@ -521,6 +531,9 @@ public final class DjSettings {
             root.put("voice_pitch_pct", getVoicePitchPercent());
             root.put("intervention_style", getInterventionStyle().name());
             root.put("long_press_speak_enabled", isLongPressSpeakEnabled());
+            root.put("studio_reverb_sidechain", isStudioEffectsEnabled());
+            root.put("reactive_context_dj", isReactiveContextEnabled());
+            root.put("smart_respect_rewind", isSmartRespectEnabled());
             root.put("hourly_req_limit", getHourlyRequestLimit());
             root.put("daily_req_limit", getDailyRequestLimit());
             root.put("daily_tok_budget", getDailyTokenBudget());
@@ -585,6 +598,9 @@ public final class DjSettings {
             if (r.has("voice_pitch_pct")) setVoicePitchPercent(r.optInt("voice_pitch_pct", 103));
             if (r.has("intervention_style")) setInterventionStyle(InterventionStyle.fromName(r.optString("intervention_style")));
             if (r.has("long_press_speak_enabled")) setLongPressSpeakEnabled(r.optBoolean("long_press_speak_enabled", true));
+            if (r.has("studio_reverb_sidechain")) setStudioEffectsEnabled(r.optBoolean("studio_reverb_sidechain", true));
+            if (r.has("reactive_context_dj")) setReactiveContextEnabled(r.optBoolean("reactive_context_dj", true));
+            if (r.has("smart_respect_rewind")) setSmartRespectEnabled(r.optBoolean("smart_respect_rewind", true));
             setHourlyRequestLimit(r.optInt("hourly_req_limit", 12));
             setDailyRequestLimit(r.optInt("daily_req_limit", 60));
             setDailyTokenBudget(r.optLong("daily_tok_budget", 150_000L));
