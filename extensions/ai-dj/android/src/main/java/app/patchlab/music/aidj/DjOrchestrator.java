@@ -826,9 +826,10 @@ public final class DjOrchestrator {
                 DjContextEngine.TrackInfo upcoming = resolveUpcomingTrack(snap);
 
                 // 2a. Mid-song ambient vibe check-in right over the beat (when enabled & safe window)
+                boolean rewound = contextEngine.wasCurrentTrackRewound();
                 if (DjSettings.isEnabled() && DjSettings.isAllowMidSongInterrupt()
                         && !stateMachine.isSpeakingOrDucking()
-                        && decisionEngine.isMidSongSpeechAllowedNow(snap, pos, dur)
+                        && decisionEngine.isMidSongSpeechAllowedNow(snap, pos, dur, rewound)
                         && midSongSpeechInFlight.compareAndSet(false, true)) {
                     decisionEngine.recordMidSongTriggered(curKey);
                     final long token = activeRunToken.incrementAndGet();
@@ -1773,8 +1774,20 @@ public final class DjOrchestrator {
                 }
                 stateMachine.transition(DjStateMachine.State.SPEAKING, "voice_active");
                 notifySessionListeners();
+                DjAudioEngine.VoiceEnvelopeListener sidechain = DjSettings.isStudioEffectsEnabled()
+                        ? (vocalRms -> {
+                            // Dynamic sidechain: dip to duckLevel while speaking, breathe gently up (+14%) in pauses
+                            float target = vocalRms > 0.12f
+                                    ? duckLevel
+                                    : Math.min(0.75f, duckLevel + 0.14f);
+                            audioMixer.applySidechainDuckLevel(target);
+                        })
+                        : null;
                 boolean ok = audioEngine.play(finalAudio, finalMime, DjSettings.getDjVoiceVolume(),
-                        () -> activeRunToken.get() != token || sessionPaused);
+                        DjSettings.getVoiceSpeed(), DjSettings.getVoicePitch(),
+                        DjSettings.getInterventionStyle(),
+                        () -> activeRunToken.get() != token || sessionPaused,
+                        sidechain);
                 if (ok) {
                     DjDiagnostics.recordPlayed();
                     DjDiagnostics.logEvent("Intervención completada — restaurando 100%");
