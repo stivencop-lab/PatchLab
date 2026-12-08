@@ -291,6 +291,28 @@ public final class DjBrainContract {
                 prev.put("artist", snap.previous.artist);
                 payload.put("previous_track", prev);
             }
+            // Reactive context hints (#3 — only when user keeps Reactive Context enabled!)
+            if (DjSettings.isReactiveContextEnabled() && snap != null) {
+                if (snap.tracksPlayedInSession >= 8 && snap.tracksPlayedInSession % 8 == 0) {
+                    payload.put("session_milestone_hint",
+                            spanish
+                                    ? ("Racha activa: ya van " + snap.tracksPlayedInSession + " canciones seguidas. Puedes celebrarlo brevemente si encaja.")
+                                    : ("Active streak: " + snap.tracksPlayedInSession + " songs in a row. You may briefly celebrate the session streak."));
+                }
+                if (snap.previous != null && snap.current != null
+                        && !snap.previous.artist.isEmpty() && !snap.current.artist.isEmpty()
+                        && !snap.previous.artist.equalsIgnoreCase(snap.current.artist)) {
+                    boolean bigDurGap = snap.previous.durationMs > 0 && snap.current.durationMs > 0
+                            && Math.abs(snap.previous.durationMs - snap.current.durationMs) >= 75_000L;
+                    boolean langContrast = looksSpanishTitle(snap.previous.title) != looksSpanishTitle(snap.current.title);
+                    if (bigDurGap || langContrast) {
+                        payload.put("vibe_shift_hint",
+                                spanish
+                                        ? "Cambio notable de vibra/estilo respecto a la canción anterior: puedes darle un giro animado a la transición."
+                                        : "Noticeable vibe/style shift from the previous track: lean playfully into the mood change.");
+                    }
+                }
+            }
             if (snap != null && snap.next != null) {
                 JSONObject nxt = new JSONObject();
                 nxt.put("title", snap.next.title);
@@ -532,6 +554,24 @@ public final class DjBrainContract {
             res = res.replace(info.artist.toLowerCase(java.util.Locale.ROOT), " ");
         }
         return res;
+    }
+
+    private static boolean looksSpanishTitle(String title) {
+        if (title == null || title.isEmpty()) return false;
+        String low = title.toLowerCase(java.util.Locale.ROOT);
+        if (low.contains("á") || low.contains("é") || low.contains("í") || low.contains("ó")
+                || low.contains("ú") || low.contains("ñ") || low.contains("¿") || low.contains("¡")) {
+            return true;
+        }
+        String[] parts = low.replaceAll("[^a-z\\s]", " ").trim().split("\\s+");
+        for (String p : parts) {
+            if ("el".equals(p) || "la".equals(p) || "los".equals(p) || "las".equals(p)
+                    || "mi".equals(p) || "te".equals(p) || "amor".equals(p) || "corazon".equals(p)
+                    || "noche".equals(p) || "vida".equals(p) || "para".equals(p) || "como".equals(p)) {
+                return true;
+            }
+        }
+        return false;
     }
 
     private static boolean isSpanishMarker(String w) {
